@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cap — The Classic Web &amp; Archive Search Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Playfair Display"', 'Georgia', 'serif'],
+            serif: ['"Source Serif 4"', 'Georgia', 'serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+          colors: {
+            parchment: '#f4ede1',
+            parchmentDark: '#e9decb',
+            ink: '#2b231b',
+            inkMuted: '#655647',
+            mahogany: '#4a251b',
+            brass: '#b08943',
+            sepiaBg: '#1c1612',
+            sepiaCard: '#261e18',
+            sepiaBorder: '#433529',
+            sepiaInk: '#ede3d2',
+            sepiaMuted: '#b5a38d',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle paper grain texture using SVG data URI */
+    .paper-texture {
+      background-color: #f4ede1;
+      background-image:
+        radial-gradient(rgba(74, 37, 27, 0.04) 1px, transparent 0),
+        radial-gradient(rgba(176, 137, 67, 0.04) 1px, transparent 0);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+    .dark .paper-texture {
+      background-color: #1c1612;
+      background-image:
+        radial-gradient(rgba(237, 227, 210, 0.035) 1px, transparent 0),
+        radial-gradient(rgba(176, 137, 67, 0.04) 1px, transparent 0);
+    }
+
+    /* Crossfade slider styling */
+    .hero-slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 1.1s ease-in-out, transform 6s ease-out;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+    .hero-slide.active {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    /* Vintage button shadow */
+    .vintage-btn {
+      box-shadow: 0 2px 0 rgba(74, 37, 27, 0.35);
+      transition: all 0.15s ease;
+    }
+    .vintage-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 rgba(74, 37, 27, 0.35);
+    }
+    .dark .vintage-btn {
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+    }
+
+    /* Ornamental double rule */
+    .ornate-rule {
+      border-top: 2px solid #b08943;
+      border-bottom: 1px solid #b08943;
+      height: 5px;
+    }
+
+    /* Smooth subtle fade-in on view switches */
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Subtle retro scrollbar */
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #e9decb; }
+    .dark ::-webkit-scrollbar-track { background: #1c1612; }
+    ::-webkit-scrollbar-thumb { background: #b08943; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #8f6d31; }
+  </style>
+</head>
+<body class="paper-texture text-ink dark:text-sepiaInk font-serif min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- TOP EDITORIAL BAR -->
+  <header class="w-full border-b border-brass/35 bg-parchment/90 dark:bg-sepiaBg/90 backdrop-blur-sm sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Left: Brand Mini Link -->
+      <button onclick="goHome()" class="flex items-center gap-2 group text-left">
+        <span class="w-8 h-8 rounded-full bg-mahogany text-parchment border border-brass flex items-center justify-center font-display font-bold text-lg leading-none shadow-sm group-hover:scale-105 transition">C</span>
+        <div class="hidden sm:block leading-tight">
+          <div class="font-display font-bold text-base tracking-wide text-mahogany dark:text-sepiaInk">Cap</div>
+          <div class="font-mono text-[10px] uppercase tracking-widest text-inkMuted dark:text-sepiaMuted">Est. Digital Archive</div>
+        </div>
+      </button>
+
+      <!-- Center: Quick Nav -->
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto text-xs sm:text-sm font-medium">
+        <button onclick="goHome()" class="px-2.5 py-1.5 rounded-lg hover:bg-brass/15 transition whitespace-nowrap">Index</button>
+        <button onclick="openCategory('deepweb')" class="px-2.5 py-1.5 rounded-lg hover:bg-brass/15 transition whitespace-nowrap">Deep Web &amp; Privacy</button>
+        <button onclick="openCategory('archives')" class="px-2.5 py-1.5 rounded-lg hover:bg-brass/15 transition whitespace-nowrap">Archives</button>
+        <button onclick="openModal('directoryModal')" class="px-2.5 py-1.5 rounded-lg hover:bg-brass/15 transition whitespace-nowrap hidden md:inline-block">Directory</button>
+      </nav>
+
+      <!-- Right: Theme Toggle -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light Parchment / Dark Sepia" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-brass/50 bg-parchmentDark dark:bg-sepiaCard text-xs font-mono text-mahogany dark:text-sepiaInk hover:border-brass transition">
+          <span id="themeIcon">☾</span>
+          <span id="themeLabel" class="hidden sm:inline">Dark Sepia</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 w-full">
+
+    <!-- ==================== HOMEPAGE VIEW ==================== -->
+    <section id="homeView" class="fade-in">
+      <!-- FULL-WIDTH NOSTALGIC HERO WITH IMAGE SLIDER -->
+      <div class="relative w-full h-[540px] sm:h-[580px] overflow-hidden border-b-2 border-brass/50 bg-mahogany">
+        <!-- Slider Images -->
+        <div id="heroSlides" class="absolute inset-0">
+          <!-- Slide 1: Old Library -->
+          <div class="hero-slide active">
+            <img
+              src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1800&q=80"
+              onerror="this.src='https://placehold.co/1800x700/2b1e16/ede3d2?text=The+Grand+Archive+Library'"
+              alt="Classic Grand Library"
+              class="w-full h-full object-cover sepia-[0.35] contrast-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-b from-[#1c130d]/70 via-[#1c130d]/55 to-[#1c130d]/85"></div>
+          </div>
+          <!-- Slide 2: Vintage Typewriter & Newspapers -->
+          <div class="hero-slide">
+            <img
+              src="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1800&q=80"
+              onerror="this.src='https://placehold.co/1800x700/332218/ede3d2?text=Vintage+Press+%26+Manuscripts'"
+              alt="Vintage Writing and Typewriter"
+              class="w-full h-full object-cover sepia-[0.4] contrast-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-b from-[#1c130d]/70 via-[#1c130d]/55 to-[#1c130d]/85"></div>
+          </div>
+          <!-- Slide 3: Classic Globe & Antique Maps -->
+          <div class="hero-slide">
+            <img
+              src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1800&q=80"
+              onerror="this.src='https://placehold.co/1800x700/231c15/ede3d2?text=Classic+Cartography+%26+Global+Index'"
+              alt="Classic Antique Map"
+              class="w-full h-full object-cover sepia-[0.45] contrast-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-b from-[#1c130d]/70 via-[#1c130d]/55 to-[#1c130d]/85"></div>
+          </div>
+          <!-- Slide 4: Retro Terminal / Vintage Desk -->
+          <div class="hero-slide">
+            <img
+              src="https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1800&q=80"
+              onerror="this.src='https://placehold.co/1800x700/1c1612/ede3d2?text=Retro+Editorial+Desk'"
+              alt="Retro Editorial Desk"
+              class="w-full h-full object-cover sepia-[0.38] contrast-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-b from-[#1c130d]/70 via-[#1c130d]/55 to-[#1c130d]/85"></div>
+          </div>
+        </div>
+
+        <!-- Prev / Next Slider Controls -->
+        <button onclick="prevSlide()" aria-label="Previous slide" class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-mahogany/85 border border-brass/50 text-parchment flex items-center justify-center transition backdrop-blur-sm">
+          &#10094;
+        </button>
+        <button onclick="nextSlide()" aria-label="Next slide" class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-mahogany/85 border border-brass/50 text-parchment flex items-center justify-center transition backdrop-blur-sm">
+          &#10095;
+        </button>
+
+        <!-- Centered Wordmark & Search Box -->
+        <div class="relative z-10 h-full max-w-4xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center text-center">
+          <div class="font-mono text-[11px] sm:text-xs uppercase tracking-[0.28em] text-brass mb-2 drop-shadow">
+            The Open Web • Archives • Privacy Index
+          </div>
+          <h1 class="font-display text-6xl sm:text-8xl font-extrabold tracking-tight text-parchment drop-shadow-lg leading-none">
+            Cap<span class="text-brass">.</span>
+          </h1>
+          <p class="mt-3 text-sm sm:text-base italic text-parchment/85 max-w-xl">
+            &ldquo;A quieter, timeless window into the world&rsquo;s public web, historical archives, and legitimate privacy directories.&rdquo;
+          </p>
+
+          <!-- Main Search Form -->
+          <form onsubmit="handleSearchSubmit(event, 'homeSearchInput')" class="mt-7 w-full max-w-2xl">
+            <div class="flex flex-col sm:flex-row gap-2.5 bg-parchment/95 dark:bg-sepiaCard/95 p-2 rounded-2xl border-2 border-brass shadow-2xl">
+              <div class="flex-1 flex items-center px-3 gap-2.5">
+                <svg class="w-5 h-5 text-mahogany dark:text-brass shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+                </svg>
+                <input
+                  id="homeSearchInput"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Search the web, archives, or type any domain (e.g. wikipedia.org)..."
+                  class="w-full py-2.5 bg-transparent text-ink dark:text-sepiaInk placeholder-inkMuted/80 dark:placeholder-sepiaMuted/80 text-sm sm:text-base font-serif outline-none"
+                />
+              </div>
+              <button type="submit" class="vintage-btn px-6 py-2.5 rounded-xl bg-mahogany hover:bg-[#5e3023] text-parchment border border-brass font-display font-semibold text-sm tracking-wide shrink-0">
+                Search Cap
+              </button>
+            </div>
+
+            <!-- Secondary Classic Actions -->
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button type="button" onclick="imFeelingLucky()" class="vintage-btn px-4 py-1.5 rounded-lg bg-parchment/90 dark:bg-sepiaCard/90 hover:bg-parchment text-ink dark:text-sepiaInk border border-brass/60 text-xs font-medium">
+                I&rsquo;m Feeling Lucky
+              </button>
+              <button type="button" onclick="randomArchive()" class="vintage-btn px-4 py-1.5 rounded-lg bg-parchment/90 dark:bg-sepiaCard/90 hover:bg-parchment text-ink dark:text-sepiaInk border border-brass/60 text-xs font-medium">
+                Random Archive
+              </button>
+            </div>
+          </form>
+
+          <!-- Quick-Access Category Pills -->
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button onclick="openCategory('all')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">All Web</button>
+            <button onclick="openCategory('archives')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">Archives</button>
+            <button onclick="openCategory('news')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">News</button>
+            <button onclick="openCategory('deepweb')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">Deep Web Directories</button>
+            <button onclick="openCategory('academic')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">Academic</button>
+            <button onclick="openCategory('media')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">Media</button>
+            <button onclick="openCategory('privacy')" class="px-3 py-1 rounded-full bg-black/45 hover:bg-brass/90 hover:text-mahogany text-parchment border border-brass/45 text-xs font-mono transition backdrop-blur-sm">Onion/Privacy Tools</button>
+          </div>
+        </div>
+
+        <!-- Slide Indicator Dots & Caption -->
+        <div class="absolute bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-2">
+          <div id="slideCaption" class="font-mono text-[11px] text-parchment/75 tracking-wider uppercase"></div>
+          <div id="sliderDots" class="flex items-center gap-2"></div>
+        </div>
+      </div>
+
+      <!-- HOMEPAGE EDITORIAL CURATION SECTION -->
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-10">
+        <div class="ornate-rule w-full"></div>
+
+        <!-- Direct Access Reading Room Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <article class="p-6 rounded-2xl bg-parchmentDark/60 dark:bg-sepiaCard border border-brass/35 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="font-mono text-[11px] uppercase tracking-widest text-brass">I. Public Knowledge</div>
+              <h2 class="font-display text-xl font-bold text-mahogany dark:text-sepiaInk">Direct Website Access</h2>
+              <p class="text-sm text-inkMuted dark:text-sepiaMuted leading-relaxed">
+                Jump straight to any domain by typing it into the Cap search bar, or launch instant queries across Wikipedia, Internet Archive, GitHub, Reddit, and Google Scholar.
+              </p>
+            </div>
+            <button onclick="openModal('directoryModal')" class="self-start font-mono text-xs font-semibold text-mahogany dark:text-brass hover:underline">
+              Open Direct Directory &rarr;
+            </button>
+          </article>
+
+          <article class="p-6 rounded-2xl bg-parchmentDark/60 dark:bg-sepiaCard border border-brass/35 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="font-mono text-[11px] uppercase tracking-widest text-brass">II. Historical Memory</div>
+              <h2 class="font-display text-xl font-bold text-mahogany dark:text-sepiaInk">Web &amp; Print Archives</h2>
+              <p class="text-sm text-inkMuted dark:text-sepiaMuted leading-relaxed">
+                Explore preserved snapshots of the web, public domain manuscripts, classic periodicals, and national digital libraries curated for researchers and curious minds.
+              </p>
+            </div>
+            <button onclick="openCategory('archives')" class="self-start font-mono text-xs font-semibold text-mahogany dark:text-brass hover:underline">
+              Browse Archives &rarr;
+            </button>
+          </article>
+
+          <article class="p-6 rounded-2xl bg-parchmentDark/60 dark:bg-sepiaCard border border-brass/35 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="font-mono text-[11px] uppercase tracking-widest text-brass">III. Legitimate Privacy</div>
+              <h2 class="font-display text-xl font-bold text-mahogany dark:text-sepiaInk">Deep Web &amp; Privacy Index</h2>
+              <p class="text-sm text-inkMuted dark:text-sepiaMuted leading-relaxed">
+                Access a curated index of lawful privacy networks, onion-routed documentation, academic repositories, SEC filings, and open-source anonymity tools.
+              </p>
+            </div>
+            <button onclick="openCategory('deepweb')" class="self-start font-mono text-xs font-semibold text-mahogany dark:text-brass hover:underline">
+              Enter Privacy Index &rarr;
+            </button>
+          </article>
+        </div>
+
+        <!-- Quick Direct Launch Strip -->
+        <div class="rounded-2xl bg-parchmentDark/45 dark:bg-sepiaCard/80 border border-brass/30 p-5 flex flex-wrap items-center justify-between gap-3">
+          <span class="font-mono text-xs uppercase tracking-wider text-inkMuted dark:text-sepiaMuted">Direct Portals:</span>
+          <div class="flex flex-wrap gap-2">
+            <a href="https://en.wikipedia.org" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">Wikipedia</a>
+            <a href="https://archive.org" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">Archive.org</a>
+            <a href="https://duckduckgo.com" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">DuckDuckGo</a>
+            <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">GitHub</a>
+            <a href="https://scholar.google.com" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">Google Scholar</a>
+            <a href="https://www.torproject.org" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg border border-brass/40 bg-parchment dark:bg-sepiaBg text-xs font-mono hover:border-brass transition">Tor Project</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== RESULTS & DIRECTORY VIEW ==================== -->
+    <section id="resultsView" class="hidden fade-in max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <!-- Top Results Search Bar -->
+      <div class="flex flex-col md:flex-row md:items-center gap-4 border-b border-brass/35 pb-5">
+        <button onclick="goHome()" class="font-display text-3xl font-extrabold text-mahogany dark:text-sepiaInk shrink-0 text-left">
+          Cap<span class="text-brass">.</span>
+        </button>
+        <form onsubmit="handleSearchSubmit(event, 'resultsSearchInput')" class="flex-1 flex gap-2 bg-parchmentDark/60 dark:bg-sepiaCard p-1.5 rounded-xl border border-brass/60">
+          <input
+            id="resultsSearchInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Search Cap or enter a website domain..."
+            class="flex-1 px-3 py-1.5 bg-transparent text-sm sm:text-base text-ink dark:text-sepiaInk outline-none"
+          />
+          <button type="submit" class="vintage-btn px-5 py-1.5 rounded-lg bg-mahogany text-parchment border border-brass text-xs font-display font-semibold">
+            Search
+          </button>
+        </form>
+      </div>
+
+      <!-- Category Tabs on Results Page -->
+      <div id="resultsCategoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-mono"></div>
+
+      <!-- DEDICATED DIRECT ACCESS BOX -->
+      <div id="directAccessBox" class="rounded-2xl bg-parchmentDark/75 dark:bg-sepiaCard border-2 border-brass/50 p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-mono text-xs uppercase tracking-widest text-mahogany dark:text-brass font-semibold">
+            &#9758; Direct Website Access
+          </div>
+          <span id="directAccessMeta" class="font-mono text-[11px] text-inkMuted dark:text-sepiaMuted"></span>
+        </div>
+        <div id="directUrlJumpSlot"></div>
+        <div id="directPlatformLinks" class="flex flex-wrap gap-2 pt-1"></div>
+      </div>
+
+      <!-- Deep Web Notice Banner (visible on deepweb / privacy tabs) -->
+      <div id="deepWebNotice" class="hidden rounded-xl bg-mahogany/10 dark:bg-brass/10 border border-brass/40 p-4 text-xs sm:text-sm text-ink dark:text-sepiaInk leading-relaxed">
+        <strong class="font-display text-mahogany dark:text-brass">Note on the Deep Web &amp; Privacy Index:</strong>
+        Cap only indexes lawful, legitimate privacy networks, academic repositories, public-interest archives, and open-source anonymity tools.
+      </div>
+
+      <!-- Result Count -->
+      <div id="resultMetaBar" class="font-mono text-xs text-inkMuted dark:text-sepiaMuted"></div>
+
+      <!-- Classic Search Results List -->
+      <div id="resultsList" class="space-y-6 pb-8"></div>
+    </section>
+
+  </main>
+
+  <!-- CLASSIC EDITORIAL FOOTER -->
+  <footer class="w-full border-t border-brass/40 bg-parchmentDark/70 dark:bg-sepiaCard/80 mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-inkMuted dark:text-sepiaMuted">
+      <div>&copy; 2026 <strong class="font-display text-sm text-mahogany dark:text-sepiaInk">Cap Search</strong> &mdash; A Classic Web &amp; Archive Index.</div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button onclick="openModal('aboutModal')" class="hover:text-mahogany dark:hover:text-brass transition">About Cap</button>
+        <button onclick="openCategory('archives')" class="hover:text-mahogany dark:hover:text-brass transition">Archive Index</button>
+        <button onclick="toggleTheme()" class="hover:text-mahogany dark:hover:text-brass transition">Settings (Theme)</button>
+        <button onclick="openModal('directoryModal')" class="hover:text-mahogany dark:hover:text-brass transition">Direct Search Directory</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: ABOUT CAP -->
+  <div id="aboutModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-lg w-full rounded-2xl bg-parchment dark:bg-sepiaCard border-2 border-brass p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-brass/30 pb-3">
+        <h3 class="font-display text-2xl font-bold text-mahogany dark:text-sepiaInk">About Cap</h3>
+        <button onclick="closeModal('aboutModal')" class="w-8 h-8 rounded-full border border-brass/50 hover:bg-brass/20 text-sm">✕</button>
+      </div>
+      <p class="text-sm text-inkMuted dark:text-sepiaMuted leading-relaxed">
+        <strong>Cap</strong> is a nostalgic, editorial-style web search engine crafted to restore the calm clarity of early digital libraries. Type any query to search our curated index and launch direct queries across Wikipedia, Internet Archive, DuckDuckGo, GitHub, Reddit, BBC, Reuters, Google Scholar, and the Tor Project.
+      </p>
+      <p class="text-xs font-mono text-inkMuted dark:text-sepiaMuted">
+        Direct Domain Detection: typing a domain like <code class="px-1 py-0.5 rounded bg-brass/15">example.com</code> lets you jump straight to that website in one click.
+      </p>
+      <div class="pt-2 text-right">
+        <button onclick="closeModal('aboutModal')" class="vintage-btn px-5 py-2 rounded-lg bg-mahogany text-parchment border border-brass text-xs font-display font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DIRECT SEARCH DIRECTORY -->
+  <div id="directoryModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-2xl w-full rounded-2xl bg-parchment dark:bg-sepiaCard border-2 border-brass p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-brass/30 pb-3">
+        <h3 class="font-display text-2xl font-bold text-mahogany dark:text-sepiaInk">Direct Search Directory</h3>
+        <button onclick="closeModal('directoryModal')" class="w-8 h-8 rounded-full border border-brass/50 hover:bg-brass/20 text-sm">✕</button>
+      </div>
+      <p class="text-xs text-inkMuted dark:text-sepiaMuted">Select any portal below to open the live website directly in a new tab:</p>
+      <div id="directoryModalGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SLIDER DATA & CONTROLS
+    // =========================================================================
+    const SLIDE_CAPTIONS = [
+      'Plate I — The Grand Reading Room & Public Stacks',
+      'Plate II — Vintage Press, Typewriters & Archival Copy',
+      'Plate III — Classic Cartography & Global Knowledge Index',
+      'Plate IV — The Quiet Editorial Desk'
+    ];
+    let currentSlide = 0;
+    let slideTimer = null;
+
+    function initSlider() {
+      const dotsWrap = document.getElementById('sliderDots');
+      dotsWrap.innerHTML = SLIDE_CAPTIONS.map((_, idx) => `
+        <button onclick="goToSlide(${idx})" aria-label="Slide ${idx + 1}" class="w-2.5 h-2.5 rounded-full border border-brass transition ${idx === 0 ? 'bg-brass scale-110' : 'bg-transparent hover:bg-brass/50'}"></button>
+      `).join('');
+      document.getElementById('slideCaption').textContent = SLIDE_CAPTIONS[0];
+      startSlideTimer();
+    }
+
+    function goToSlide(index) {
+      const slides = document.querySelectorAll('.hero-slide');
+      const dots = document.querySelectorAll('#sliderDots button');
+      slides[currentSlide].classList.remove('active');
+      dots[currentSlide].classList.remove('bg-brass', 'scale-110');
+      dots[currentSlide].classList.add('bg-transparent');
+
+      currentSlide = (index + slides.length) % slides.length;
+      slides[currentSlide].classList.add('active');
+      dots[currentSlide].classList.add('bg-brass', 'scale-110');
+      dots[currentSlide].classList.remove('bg-transparent');
+      document.getElementById('slideCaption').textContent = SLIDE_CAPTIONS[currentSlide];
+      startSlideTimer();
+    }
+
+    function nextSlide() { goToSlide(currentSlide + 1); }
+    function prevSlide() { goToSlide(currentSlide - 1); }
+
+    function startSlideTimer() {
+      clearInterval(slideTimer);
+      slideTimer = setInterval(() => {
+        if (!document.getElementById('homeView').classList.contains('hidden')) {
+          nextSlide();
+        }
+      }, 6500);
+    }
+
+    // =========================================================================
+    // 2. CURATED WEB, ARCHIVE, ACADEMIC & LEGITIMATE DEEP-WEB INDEX
+    // =========================================================================
+    const CATEGORIES = [
+      { id: 'all', label: 'All Web' },
+      { id: 'archives', label: 'Archives' },
+      { id: 'news', label: 'News' },
+      { id: 'deepweb', label: 'Deep Web Directories' },
+      { id: 'academic', label: 'Academic' },
+      { id: 'media', label: 'Media' },
+      { id: 'privacy', label: 'Onion/Privacy Tools' },
+    ];
+
+    const WEB_INDEX = [
+      {
+        title: 'Wikipedia — The Free Encyclopedia',
+        url: 'https://en.wikipedia.org/wiki/Main_Page',
+        breadcrumb: 'wikipedia.org › wiki › Main_Page',
+        category: ['all', 'archives', 'academic'],
+        snippet: 'Open, multilingual encyclopedia maintained by volunteers worldwide covering history, science, literature, and biographies.',
+        archiveUrl: 'https://web.archive.org/web/*/https://en.wikipedia.org'
+      },
+      {
+        title: 'Internet Archive & Wayback Machine',
+        url: 'https://archive.org',
+        breadcrumb: 'archive.org › web',
+        category: ['all', 'archives', 'deepweb', 'media'],
+        snippet: 'Non-profit digital library offering free access to millions of books, movies, software, music, and over 800 billion archived web pages.',
+        archiveUrl: 'https://web.archive.org'
+      },
+      {
+        title: 'DuckDuckGo — Private Web Search',
+        url: 'https://duckduckgo.com',
+        breadcrumb: 'duckduckgo.com',
+        category: ['all', 'privacy'],
+        snippet: 'Privacy-first search engine that does not track your searches or build personal profiles.',
+        archiveUrl: 'https://web.archive.org/web/*/https://duckduckgo.com'
+      },
+      {
+        title: 'The Tor Project — Anonymity Online',
+        url: 'https://www.torproject.org',
+        breadcrumb: 'torproject.org › about',
+        category: ['all', 'deepweb', 'privacy'],
+        snippet: 'Official home of the Tor Browser and onion-routing network, designed to defend against tracking and surveillance lawfully and privately.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.torproject.org'
+      },
+      {
+        title: 'I2P — Invisible Internet Project',
+        url: 'https://geti2p.net',
+        breadcrumb: 'geti2p.net › en',
+        category: ['all', 'deepweb', 'privacy'],
+        snippet: 'Open-source anonymous overlay network offering garlic-routed peer-to-peer messaging, hosting, and private browsing.',
+        archiveUrl: 'https://web.archive.org/web/*/https://geti2p.net'
+      },
+      {
+        title: 'Library of Congress Digital Collections',
+        url: 'https://www.loc.gov/collections/',
+        breadcrumb: 'loc.gov › collections',
+        category: ['all', 'archives', 'deepweb', 'academic'],
+        snippet: 'Historic photographs, rare maps, manuscripts, newspapers, and audio recordings digitized from the U.S. national library.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.loc.gov'
+      },
+      {
+        title: 'arXiv.org e-Print Archive',
+        url: 'https://arxiv.org',
+        breadcrumb: 'arxiv.org',
+        category: ['all', 'academic', 'deepweb'],
+        snippet: 'Open-access scholarly archive of over two million research papers in physics, mathematics, computer science, and quantitative biology.',
+        archiveUrl: 'https://web.archive.org/web/*/https://arxiv.org'
+      },
+      {
+        title: 'PubMed — Biomedical Literature Database',
+        url: 'https://pubmed.ncbi.nlm.nih.gov',
+        breadcrumb: 'pubmed.ncbi.nlm.nih.gov',
+        category: ['all', 'academic', 'deepweb'],
+        snippet: 'Deep-web index of more than 36 million citations for biomedical literature from MEDLINE, life science journals, and online books.',
+        archiveUrl: 'https://web.archive.org/web/*/https://pubmed.ncbi.nlm.nih.gov'
+      },
+      {
+        title: 'SEC EDGAR — Public Company Filings',
+        url: 'https://www.sec.gov/edgar',
+        breadcrumb: 'sec.gov › edgar',
+        category: ['all', 'deepweb', 'academic'],
+        snippet: 'Official deep-web database containing millions of legal financial statements and disclosures filed by publicly traded companies.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.sec.gov/edgar'
+      },
+      {
+        title: 'Google Scholar',
+        url: 'https://scholar.google.com',
+        breadcrumb: 'scholar.google.com',
+        category: ['all', 'academic'],
+        snippet: 'Broad search engine for scholarly literature including peer-reviewed articles, theses, books, abstracts, and court opinions.',
+        archiveUrl: 'https://web.archive.org/web/*/https://scholar.google.com'
+      },
+      {
+        title: 'GitHub — Open Source Software & Code',
+        url: 'https://github.com',
+        breadcrumb: 'github.com › explore',
+        category: ['all', 'media', 'privacy'],
+        snippet: 'Collaborative hosting platform for open-source projects, archival codebases, cryptography tools, and technical documentation.',
+        archiveUrl: 'https://web.archive.org/web/*/https://github.com'
+      },
+      {
+        title: 'BBC News — World & Global Affairs',
+        url: 'https://www.bbc.com/news',
+        breadcrumb: 'bbc.com › news',
+        category: ['all', 'news'],
+        snippet: 'International journalism, breaking world dispatches, science reports, and cultural commentary.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.bbc.com/news'
+      },
+      {
+        title: 'Reuters — Independent News Wire',
+        url: 'https://www.reuters.com',
+        breadcrumb: 'reuters.com › world',
+        category: ['all', 'news'],
+        snippet: 'Global news agency providing fact-checked reporting on world events, markets, technology, and policy.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.reuters.com'
+      },
+      {
+        title: 'Project Gutenberg — Free Classic eBooks',
+        url: 'https://www.gutenberg.org',
+        breadcrumb: 'gutenberg.org',
+        category: ['all', 'archives', 'media'],
+        snippet: 'Library of over 70,000 free public-domain eBooks including timeless novels, philosophy, and historical treatises.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.gutenberg.org'
+      },
+      {
+        title: 'Reddit — Community Forums & Archives',
+        url: 'https://www.reddit.com',
+        breadcrumb: 'reddit.com',
+        category: ['all', 'media', 'news'],
+        snippet: 'Vast network of topic-based communities for discussions, history threads, privacy guides, and shared media.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.reddit.com'
+      },
+      {
+        title: 'YouTube — Video Archive & Channels',
+        url: 'https://www.youtube.com',
+        breadcrumb: 'youtube.com',
+        category: ['all', 'media'],
+        snippet: 'Global video platform hosting documentaries, lectures, archival film footage, and music.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.youtube.com'
+      },
+      {
+        title: 'Electronic Frontier Foundation (EFF)',
+        url: 'https://www.eff.org',
+        breadcrumb: 'eff.org › issues › privacy',
+        category: ['all', 'privacy', 'deepweb'],
+        snippet: 'Leading nonprofit defending digital privacy, free expression, and open technology across the modern web.',
+        archiveUrl: 'https://web.archive.org/web/*/https://www.eff.org'
+      },
+      {
+        title: 'WikiLeaks Mirror & Public-Interest Archive Info',
+        url: 'https://en.wikipedia.org/wiki/WikiLeaks',
+        breadcrumb: 'wikipedia.org › wiki › WikiLeaks',
+        category: ['all', 'deepweb', 'archives'],
+        snippet: 'Neutral historical overview and archival context regarding the WikiLeaks document library and its public-interest mirrors.',
+        archiveUrl: 'https://web.archive.org/web/*/https://en.wikipedia.org/wiki/WikiLeaks'
+      }
+    ];
+
+    const DIRECT_PLATFORMS = [
+      { name: 'Wikipedia', build: q => `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(q)}` },
+      { name: 'Archive.org', build: q => `https://archive.org/search?query=${encodeURIComponent(q)}` },
+      { name: 'DuckDuckGo', build: q => `https://duckduckgo.com/?q=${encodeURIComponent(q)}` },
+      { name: 'YouTube', build: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+      { name: 'Reddit', build: q => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}` },
+      { name: 'GitHub', build: q => `https://github.com/search?q=${encodeURIComponent(q)}` },
+      { name: 'Scholar', build: q => `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}` },
+    ];
+
+    // =========================================================================
+    // 3. STATE & NAVIGATION
+    // =========================================================================
+    let activeQuery = '';
+    let activeCategory = 'all';
+
+    function goHome() {
+      document.getElementById('homeView').classList.remove('hidden');
+      document.getElementById('resultsView').classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openCategory(catId) {
+      activeCategory = catId;
+      activeQuery = '';
+      document.getElementById('homeSearchInput').value = '';
+      document.getElementById('resultsSearchInput').value = '';
+      showResultsView();
+    }
+
+    function handleSearchSubmit(e, inputId) {
+      e.preventDefault();
+      const val = document.getElementById(inputId).value.trim();
+      activeQuery = val;
+      activeCategory = 'all';
+      document.getElementById('homeSearchInput').value = val;
+      document.getElementById('resultsSearchInput').value = val;
+      showResultsView();
+    }
+
+    function isLikelyDomain(str) {
+      if (!str || /\s/.test(str)) return false;
+      return /^(https?:\/\/)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(\/.*)?$/.test(str);
+    }
+
+    function normalizeUrl(str) {
+      return /^https?:\/\//i.test(str) ? str : `https://${str}`;
+    }
+
+    function showResultsView() {
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('resultsView').classList.remove('hidden');
+      renderCategoryTabs();
+      renderDirectAccessBox();
+      renderResultsList();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCategoryTabs() {
+      const wrap = document.getElementById('resultsCategoryTabs');
+      wrap.innerHTML = CATEGORIES.map(cat => `
+        <button
+          onclick="activeCategory='${cat.id}'; renderCategoryTabs(); renderResultsList();"
+          class="px-3 py-1.5 rounded-full border whitespace-nowrap transition ${
+            activeCategory === cat.id
+              ? 'bg-mahogany text-parchment border-brass'
+              : 'bg-transparent border-brass/35 text-inkMuted dark:text-sepiaMuted hover:border-brass'
+          }"
+        >
+          ${cat.label}
+        </button>
+      `).join('');
+    }
+
+    function renderDirectAccessBox() {
+      const meta = document.getElementById('directAccessMeta');
+      const jumpSlot = document.getElementById('directUrlJumpSlot');
+      const linksWrap = document.getElementById('directPlatformLinks');
+      const q = activeQuery || 'history';
+
+      meta.textContent = activeQuery ? `Query: "${activeQuery}"` : 'Ready for direct jump or cross-platform search';
+
+      if (isLikelyDomain(activeQuery)) {
+        const target = normalizeUrl(activeQuery);
+        jumpSlot.innerHTML = `
+          <a href="${target}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-mahogany text-parchment border border-brass hover:bg-[#5e3023] transition">
+            <div>
+              <div class="font-mono text-[10px] uppercase tracking-widest text-brass">Direct Domain Detected</div>
+              <div class="font-display font-bold text-base">Open ${target} directly &rarr;</div>
+            </div>
+            <span class="font-mono text-xs px-2.5 py-1 rounded bg-black/25">New Tab</span>
+          </a>
+        `;
+      } else {
+        jumpSlot.innerHTML = '';
+      }
+
+      linksWrap.innerHTML = DIRECT_PLATFORMS.map(p => `
+        <a href="${p.build(q)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-parchment dark:bg-sepiaBg border border-brass/45 hover:border-brass text-xs font-mono text-ink dark:text-sepiaInk transition">
+          Search ${p.name} &#8599;
+        </a>
+      `).join('');
+    }
+
+    function renderResultsList() {
+      const notice = document.getElementById('deepWebNotice');
+      const showNotice = activeCategory === 'deepweb' || activeCategory === 'privacy';
+      notice.classList.toggle('hidden', !showNotice);
+
+      const q = activeQuery.toLowerCase();
+      let matches = WEB_INDEX.filter(item => {
+        const catOk = activeCategory === 'all' || item.category.includes(activeCategory);
+        if (!catOk) return false;
+        if (!q) return true;
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.snippet.toLowerCase().includes(q) ||
+          item.url.toLowerCase().includes(q) ||
+          item.breadcrumb.toLowerCase().includes(q)
+        );
+      });
+
+      // If user typed a specific query with few local index matches, synthesize instant direct web links
+      if (q && matches.length < 3) {
+        const dynamicExtras = [
+          {
+            title: `Live Web Search for "${activeQuery}" on DuckDuckGo`,
+            url: `https://duckduckgo.com/?q=${encodeURIComponent(activeQuery)}`,
+            breadcrumb: `duckduckgo.com › ?q=${activeQuery}`,
+            snippet: `View real-time private web results for "${activeQuery}" without tracking.`,
+            archiveUrl: `https://archive.org/search?query=${encodeURIComponent(activeQuery)}`
+          },
+          {
+            title: `"${activeQuery}" — Wikipedia Encyclopedia Entry`,
+            url: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(activeQuery)}`,
+            breadcrumb: `wikipedia.org › Special:Search › ${activeQuery}`,
+            snippet: `Explore encyclopedia articles, references, and historical context related to "${activeQuery}".`,
+            archiveUrl: `https://web.archive.org/web/*/https://en.wikipedia.org/wiki/${encodeURIComponent(activeQuery)}`
+          }
+        ];
+        matches = [...matches, ...dynamicExtras];
+      }
+
+      document.getElementById('resultMetaBar').textContent =
+        `Showing ${matches.length} curated ${activeCategory === 'all' ? 'web & archive' : activeCategory} entries ${activeQuery ? `for "${activeQuery}"` : ''} (0.04 seconds)`;
+
+      const list = document.getElementById('resultsList');
+      list.innerHTML = matches.map(item => `
+        <article class="group border-b border-brass/20 pb-5">
+          <div class="font-mono text-xs text-inkMuted dark:text-sepiaMuted mb-1 flex flex-wrap items-center gap-2">
+            <span>${item.breadcrumb}</span>
+            <a href="${item.archiveUrl}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-brass/15 text-mahogany dark:text-brass hover:underline text-[10px]">
+              Cached / Archive
+            </a>
+          </div>
+          <h3 class="font-display text-xl font-bold text-mahogany dark:text-sepiaInk group-hover:text-brass transition">
+            <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title} &#8599;</a>
+          </h3>
+          <p class="mt-1.5 text-sm text-inkMuted dark:text-sepiaMuted leading-relaxed max-w-3xl">
+            ${item.snippet}
+          </p>
+        </article>
+      `).join('');
+    }
+
+    function imFeelingLucky() {
+      const q = document.getElementById('homeSearchInput').value.trim();
+      if (isLikelyDomain(q)) {
+        window.open(normalizeUrl(q), '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const pool = q
+        ? WEB_INDEX.filter(i => i.title.toLowerCase().includes(q.toLowerCase()) || i.snippet.toLowerCase().includes(q.toLowerCase()))
+        : WEB_INDEX;
+      const pick = (pool.length ? pool : WEB_INDEX)[Math.floor(Math.random() * (pool.length ? pool.length : WEB_INDEX.length))];
+      window.open(pick.url, '_blank', 'noopener,noreferrer');
+    }
+
+    function randomArchive() {
+      const archives = WEB_INDEX.filter(i => i.category.includes('archives'));
+      const pick = archives[Math.floor(Math.random() * archives.length)];
+      window.open(pick.url, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================================
+    // 4. THEME TOGGLE & MODALS
+    // =========================================================================
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀' : '☾';
+      document.getElementById('themeLabel').textContent = isDark ? 'Light Parchment' : 'Dark Sepia';
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function populateDirectoryModal() {
+      const grid = document.getElementById('directoryModalGrid');
+      grid.innerHTML = WEB_INDEX.map(item => `
+        <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="p-3 rounded-xl border border-brass/35 bg-parchmentDark/50 dark:bg-sepiaBg hover:border-brass transition flex flex-col gap-1">
+          <span class="font-display font-bold text-sm text-mahogany dark:text-sepiaInk">${item.title.split('—')[0].trim()} &#8599;</span>
+          <span class="font-mono text-[11px] text-inkMuted dark:text-sepiaMuted truncate">${item.breadcrumb}</span>
+        </a>
+      `).join('');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSlider();
+      populateDirectoryModal();
+    });
+  </script>
+</body>
+</html>
